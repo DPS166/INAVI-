@@ -39,6 +39,11 @@ export function UnifiedHubRouter({ hubId, initialTab, user, config, summary, onB
     setActiveTab(resolveInitial());
   }, [hubId, initialTab, user.role]);
 
+  const handleTabChange = (nextTab) => {
+    setActiveTab(nextTab);
+    if (onNavigate) onNavigate(hubId, nextTab);
+  };
+
   // Al abrir "Subir Documentos" o "Justificaciones Inasistencias" se marca como vista la notificación para este usuario
   useEffect(() => {
     const keyMap = {
@@ -81,7 +86,7 @@ export function UnifiedHubRouter({ hubId, initialTab, user, config, summary, onB
       subtitle={hub.desc}
       subTools={allowedTabs}
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={handleTabChange}
       onBack={onBack}
       summary={summary}
     >

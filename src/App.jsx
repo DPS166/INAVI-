@@ -58,6 +58,39 @@ export default function App() {
     applyTheme(config);
   }, [config]);
 
+  const parseHash = () => {
+    const raw = (window.location.hash || '').replace(/^#\/?/, '');
+    if (!raw) return { view: 'dashboard', tab: '' };
+    const [view, tab = ''] = raw.split('/');
+    return { view: view || 'dashboard', tab };
+  };
+
+  const pushNavState = (view, tab = '', replace = false) => {
+    const hash = view === 'dashboard' ? '#/' : tab ? `#/${view}/${tab}` : `#/${view}`;
+    const state = { view, tab, kiosk: false };
+    try {
+      if (replace) window.history.replaceState(state, '', hash);
+      else if (window.location.hash !== hash) window.history.pushState(state, '', hash);
+    } catch {}
+  };
+
+  useEffect(() => {
+    const onPopState = (e) => {
+      if (e.state && e.state.view) {
+        setKioskOpen(Boolean(e.state.kiosk));
+        setActiveView(e.state.view);
+        setActiveTab(e.state.tab || '');
+      } else {
+        const parsed = parseHash();
+        setKioskOpen(false);
+        setActiveView(parsed.view);
+        setActiveTab(parsed.tab);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   useEffect(() => {
     (async () => {
       try {
@@ -68,6 +101,14 @@ export default function App() {
       try {
         const me = await api('/api/auth/me');
         setUser(me.user);
+        const initial = parseHash();
+        if (initial.view && !['boletines', 'inscripcion'].includes(initial.view)) {
+          setActiveView(initial.view);
+          setActiveTab(initial.tab);
+          pushNavState(initial.view, initial.tab, true);
+        } else {
+          pushNavState('dashboard', '', true);
+        }
         await loadSummary();
       } catch {
         setUser(null);
@@ -81,6 +122,8 @@ export default function App() {
     setUser(loggedUser);
     setActiveView('dashboard');
     setActiveTab('');
+    setKioskOpen(false);
+    pushNavState('dashboard', '', true);
     await loadSummary();
   };
 
@@ -89,17 +132,21 @@ export default function App() {
     setUser(null);
     setActiveView('dashboard');
     setActiveTab('');
+    setKioskOpen(false);
+    pushNavState('dashboard', '', true);
   };
 
   const selectHub = (hubOrLegacyId, tab = '') => {
+    let targetView = hubOrLegacyId;
+    let targetTab = tab;
     if (LEGACY_REDIRECTS[hubOrLegacyId]) {
       const [h, t] = LEGACY_REDIRECTS[hubOrLegacyId];
-      setActiveView(h);
-      setActiveTab(tab || t);
-      return;
+      targetView = h;
+      targetTab = tab || t;
     }
-    setActiveView(hubOrLegacyId);
-    setActiveTab(tab);
+    setActiveView(targetView);
+    setActiveTab(targetTab);
+    pushNavState(targetView, targetTab, false);
   };
 
   if (booting) {
@@ -111,14 +158,14 @@ export default function App() {
   }
 
   if (!user) {
-    if (activeView === 'boletines') return <PortalBoletinesPage config={config} onBack={() => setActiveView('dashboard')} />;
-    if (activeView === 'inscripcion') return <InscripcionPage config={config} onBack={() => setActiveView('dashboard')} />;
+    if (activeView === 'boletines') return <PortalBoletinesPage config={config} onBack={() => { setActiveView('dashboard'); pushNavState('dashboard', '', false); }} />;
+    if (activeView === 'inscripcion') return <InscripcionPage config={config} onBack={() => { setActiveView('dashboard'); pushNavState('dashboard', '', false); }} />;
     return (
       <LoginPage
         config={config}
         onLoginSuccess={handleLogin}
-        onOpenBoletines={() => setActiveView('boletines')}
-        onOpenInscripcion={() => setActiveView('inscripcion')}
+        onOpenBoletines={() => { setActiveView('boletines'); pushNavState('boletines', '', false); }}
+        onOpenInscripcion={() => { setActiveView('inscripcion'); pushNavState('inscripcion', '', false); }}
       />
     );
   }
@@ -126,6 +173,7 @@ export default function App() {
   const goHome = () => {
     setActiveView('dashboard');
     setActiveTab('');
+    pushNavState('dashboard', '', false);
   };
 
   const canApprove = ['ADMIN', 'DIRECTIVO', 'AUXILIAR'].includes(user.role);
@@ -264,7 +312,12 @@ export default function App() {
               onUserUpdate={setUser}
               onConfigUpdate={setConfig}
               refreshSummary={loadSummary}
-              onOpenKiosk={() => setKioskOpen(true)}
+              onOpenKiosk={() => {
+                setKioskOpen(true);
+                try {
+                  window.history.pushState({ view: activeView, tab: activeTab, kiosk: true }, '', '#/kiosk');
+                } catch {}
+              }}
             />
           </div>
         </div>
