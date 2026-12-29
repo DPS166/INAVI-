@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: sistema-control-escolar-inavi
+    env: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/public/config
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
