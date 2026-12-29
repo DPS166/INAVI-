@@ -41,7 +41,9 @@ export default function App() {
   const [summary, setSummary] = useState({});
   const [activeView, setActiveView] = useState('dashboard'); // 'dashboard' | 'boletines' | 'inscripcion' | <hubId>
   const [activeTab, setActiveTab] = useState('');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 960 : true
+  );
   const [kioskOpen, setKioskOpen] = useState(false);
   const [booting, setBooting] = useState(true);
 
@@ -147,6 +149,9 @@ export default function App() {
     setActiveView(targetView);
     setActiveTab(targetTab);
     pushNavState(targetView, targetTab, false);
+    if (typeof window !== 'undefined' && window.innerWidth <= 960) {
+      setSidebarOpen(false);
+    }
   };
 
   if (booting) {
@@ -213,10 +218,10 @@ export default function App() {
             Bienvenido, {user.firstname || user.display_name}
           </button>
           <span className="role-pill">{user.role}</span>
-          <span style={{ fontSize: '0.82rem', opacity: 0.9 }}>{user.cargo}</span>
+          <span className="topbar-cargo" style={{ fontSize: '0.82rem', opacity: 0.9 }}>{user.cargo}</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {canApprove && (
             <button
               className="btn btn-outline btn-sm"
@@ -225,12 +230,12 @@ export default function App() {
               title="Permisos y solicitudes de cupo pendientes"
             >
               <Bell size={15} />
-              Pendientes: {totalNotif}
+              <span className="topbar-btn-label">Pendientes:</span> {totalNotif}
             </button>
           )}
-          <button className="btn btn-danger btn-sm" onClick={handleLogout}>
+          <button className="btn btn-danger btn-sm" onClick={handleLogout} title="Cerrar Sesión">
             <LogOut size={15} />
-            Cerrar Sesión
+            <span className="topbar-btn-label">Cerrar Sesión</span>
           </button>
         </div>
       </header>
@@ -242,14 +247,33 @@ export default function App() {
       ) : (
         <div className="container workspace-layout">
           {sidebarOpen && (
-            <aside className="panel no-print workspace-sidebar">
-              <button
-                className="btn btn-outline btn-sm"
-                style={{ width: '100%', justifyContent: 'flex-start', marginBottom: 8 }}
-                onClick={goHome}
-              >
-                <Home size={15} /> Panel Principal
-              </button>
+            <>
+              <div
+                className="workspace-sidebar-backdrop no-print"
+                onClick={() => setSidebarOpen(false)}
+              />
+              <aside className="panel no-print workspace-sidebar">
+                <div className="mobile-drawer-header">
+                  <strong>Menú de Áreas</strong>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => setSidebarOpen(false)}
+                    style={{ padding: '4px 10px' }}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <button
+                  className="btn btn-outline btn-sm"
+                  style={{ width: '100%', justifyContent: 'flex-start', marginBottom: 8 }}
+                  onClick={() => {
+                    goHome();
+                    if (typeof window !== 'undefined' && window.innerWidth <= 960) setSidebarOpen(false);
+                  }}
+                >
+                  <Home size={15} /> Panel Principal
+                </button>
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', padding: '4px 8px 6px', textTransform: 'uppercase' }}>
                 Áreas ({roleHubs.length})
               </div>
@@ -298,6 +322,7 @@ export default function App() {
                 })}
               </div>
             </aside>
+            </>
           )}
 
           <div style={{ flex: 1, minWidth: 0 }}>
